@@ -24,6 +24,11 @@ export default defineConfig({
           "typescript/no-unsafe-type-assertion": `off`,
           "typescript/no-unnecessary-condition": `off`
         }
+      },
+      {
+        // The fixture recorder awaits one TMDB request at a time on purpose: `record` sleeps before each request to stay under TMDB's rate limit, later requests take ids from earlier responses, and the manifest lists entries in request order.
+        files: [`scripts/record-fixtures.ts`],
+        rules: { "no-await-in-loop": `off` }
       }
     ]
   }),

@@ -59,9 +59,21 @@ const samples: Record<
   Array<{ seen: Record<string, number>; objectsAt: Record<string, number> }>
 > = {};
 
-for (const { operation, file, status } of manifest.entries) {
-  if (status !== 200) continue;
-  const acc = (accumulated[operation] ??= {});
+// The recorded files are independent, so they load in parallel; they are still visited in manifest order below, which keeps the key order of shapes.json stable.
+const recorded = await Promise.all(
+  manifest.entries
+    .filter(({ status }) => status === 200)
+    .map(async ({ operation, file }) => {
+      const sample = (await import(pathToFileURL(join(root, file)).href, {
+        with: { type: `json` }
+      })) as { default: Json };
+      return { operation, body: sample.default };
+    })
+);
+
+for (const { operation, body } of recorded) {
+  accumulated[operation] ??= {};
+  const acc = accumulated[operation];
   const seen: Record<string, number> = {};
   const objectsAt: Record<string, number> = {};
   (samples[operation] ??= []).push({ seen, objectsAt });
@@ -82,10 +94,7 @@ for (const { operation, file, status } of manifest.entries) {
       }
     }
   };
-  const sample = (await import(pathToFileURL(join(root, file)).href, {
-    with: { type: `json` }
-  })) as { default: Json };
-  visit(sample.default, ``);
+  visit(body, ``);
 }
 
 // Presence, once every key is known: in each sample, a key is missing from each object at its parent path that didn't hold it. An empty array has no objects, so it can't make its items' keys look optional.
@@ -117,8 +126,8 @@ for (const [operation, fields] of Object.entries(accumulated)) {
       Object.entries(fields).map(([path, { kinds, missing, parents }]) => [
         path,
         missing > 0
-          ? { kinds: [...kinds].sort(), missing: `${missing}/${parents}` }
-          : { kinds: [...kinds].sort() }
+          ? { kinds: [...kinds].toSorted(), missing: `${missing}/${parents}` }
+          : { kinds: [...kinds].toSorted() }
       ])
     )
   };

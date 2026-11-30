@@ -27,9 +27,9 @@ if (!operation || !op) {
 }
 
 const camel = (key: string): string =>
-  key.replaceAll(/_([a-zA-Z])/g, (_, c: string) => c.toUpperCase());
+  key.replaceAll(/_(?<char>[a-zA-Z])/g, (_, c: string) => c.toUpperCase());
 /** TMDB keys are lower snake_case, so an all-capitals two-letter segment is a country code: a record key, not a field. */
-const recordKey = /^[A-Z]{2}(-[A-Z0-9]{1,3})?$/;
+const recordKey = /^[A-Z]{2}(?:-[A-Z0-9]{1,3})?$/;
 const normalise = (path: string): string =>
   path
     .split(`.`)
@@ -47,7 +47,8 @@ const fields: Record<
 > = {};
 for (const [path, shape] of Object.entries(op.fields)) {
   const key = normalise(path);
-  const field = (fields[key] ??= { kinds: new Set(), missing: 0, total: 0 });
+  fields[key] ??= { kinds: new Set(), missing: 0, total: 0 };
+  const field = fields[key];
   for (const kind of shape.kinds) field.kinds.add(kind);
   const [missing, total] = (shape.missing ?? `0/0`).split(`/`).map(Number);
   field.missing += missing;
