@@ -8,16 +8,9 @@
  * Not recorded: session-scoped endpoints (account, ratings, guest sessions, which come in Phase 4), and the `latest` endpoints, whose subject is whatever was created last and may be adult content; their responses share the details shape.
  */
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 
-const root = join(
-  dirname(fileURLToPath(import.meta.url)),
-  `..`,
-  `packages`,
-  `tmdbkit`,
-  `fixtures`
-);
+const root = join(import.meta.dirname, `..`, `packages`, `tmdbkit`, `fixtures`);
 
 const token = process.env.TMDB_API_TOKEN;
 const apiKey = process.env.TMDB_API_KEY;
@@ -79,8 +72,9 @@ const record = async (
 ): Promise<Json> => {
   await sleep(spacingMs);
   const url = new URL(`https://api.themoviedb.org/3/${path}`);
-  for (const [k, v] of Object.entries(query))
+  for (const [k, v] of Object.entries(query)) {
     url.searchParams.set(k, String(v));
+  }
   const headers: Record<string, string> = { Accept: `application/json` };
   if (token) headers.Authorization = `Bearer ${token}`;
   else if (apiKey) url.searchParams.set(`api_key`, apiKey);
@@ -126,7 +120,7 @@ const pick = (body: Json, ...keys: Array<string | number>): Json => {
 const idAt = (body: Json, ...keys: Array<string | number>): string => {
   const value = pick(body, ...keys);
   if (typeof value !== `string` && typeof value !== `number`) {
-    throw new Error(
+    throw new TypeError(
       `Expected an id at ${keys.join(`.`)}, got ${JSON.stringify(value)}`
     );
   }
@@ -134,9 +128,9 @@ const idAt = (body: Json, ...keys: Array<string | number>): string => {
 };
 
 const subjects = {
-  movies: { starWars: 11, pulpFiction: 680, sparse: 1811074 },
-  tv: { gameOfThrones: 1399, sparse: 340258 },
-  people: { bradPitt: 287, brando: 3084, sparse: 2345735 },
+  movies: { starWars: 11, pulpFiction: 680, sparse: 1_811_074 },
+  tv: { gameOfThrones: 1399, sparse: 340_258 },
+  people: { bradPitt: 287, brando: 3084, sparse: 2_345_735 },
   collection: 10,
   company: 1,
   network: 49
@@ -292,7 +286,7 @@ const seasonParts = [
 const seasons = {
   gameOfThrones1: [1399, 1],
   gameOfThronesSpecials: [1399, 0],
-  sparse: [340258, 1]
+  sparse: [340_258, 1]
 } as const;
 let seasonId = 0;
 for (const [label, [series, season]] of Object.entries(seasons)) {

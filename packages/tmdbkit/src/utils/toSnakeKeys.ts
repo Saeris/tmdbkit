@@ -79,8 +79,7 @@ const convert = (value: unknown): unknown => {
   return value;
 };
 
-export const toSnakeKeys = <T extends object>(o: T): SnakeKeys<T> => {
+export const toSnakeKeys = <T extends object>(o: T): SnakeKeys<T> =>
   // Recursive key remapping can't be proven at the type level.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  return convert(o) as SnakeKeys<T>;
-};
+  convert(o) as SnakeKeys<T>;

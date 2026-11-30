@@ -7,7 +7,6 @@
  */
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
-import { fileURLToPath } from "node:url";
 import specJson from "../../docs/openapi/tmdb-api-v3.json" with { type: "json" };
 import { operations, type Operation } from "./operations.ts";
 
@@ -19,14 +18,14 @@ interface Param {
   schema: { type?: string; format?: string; enum?: Array<string | number> };
 }
 
-const repo = join(dirname(fileURLToPath(import.meta.url)), `..`, `..`);
+const repo = join(import.meta.dirname, `..`, `..`);
 const src = join(repo, `packages`, `tmdbkit`, `src`);
 const spec = specJson as unknown as {
   paths: Record<string, { get: { parameters?: Param[] } }>;
 };
 
 const camel = (name: string): string =>
-  name.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
+  name.replaceAll(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
 const pascal = (name: string): string =>
   name.charAt(0).toUpperCase() + name.slice(1);
 const ignored = new Set([
@@ -38,7 +37,7 @@ const isList = (p: Param): boolean =>
   (p.description ?? ``).includes("comma (`AND`) or pipe (`OR`)");
 
 const doc = (p: Param, indent: string): string => {
-  const text = (p.description ?? ``).replace(/\s+/g, ` `).trim();
+  const text = (p.description ?? ``).replaceAll(/\s+/g, ` `).trim();
   return text
     ? `${indent}/** ${text.charAt(0).toUpperCase()}${text.slice(1)} */\n`
     : ``;
@@ -46,8 +45,9 @@ const doc = (p: Param, indent: string): string => {
 
 const scalar = (p: Param, imports: Set<string>): string => {
   const { type, format, enum: values } = p.schema;
-  if (values)
+  if (values) {
     return `v.picklist([${values.map((x) => JSON.stringify(x)).join(`, `)}])`;
+  }
   if (type === `integer`) {
     imports.add(`integer`);
     return `integer`;
@@ -107,8 +107,9 @@ const opFile = (op: Operation): string => {
       ? `\${encodeURIComponent(${camel(p.name)})}`
       : `\${${camel(p.name)}}`;
   }
-  for (const p of required)
+  for (const p of required) {
     lines.push(`${doc(p, `  `)}  ${camel(p.name)}: ${queryValue(p, imports)},`);
+  }
 
   const optionalLines: string[] = [];
   for (const p of plain) {
@@ -152,7 +153,7 @@ const opFile = (op: Operation): string => {
 
   const route = op.path
     .replace(/^\/3/, ``)
-    .replace(/\{([a-z_]+)\}/g, (_, name: string) => pathSegments[name]);
+    .replaceAll(/\{([a-z_]+)\}/g, (_, name: string) => pathSegments[name]);
   const typeName = pascal(op.output);
   const typeFrom = posix.relative(op.domain, op.outputFrom);
   const typeImport = `${typeFrom.startsWith(`.`) ? typeFrom : `./${typeFrom}`}.js`;
@@ -215,11 +216,11 @@ const specFile = (op: Operation): string => {
   const typeFrom = posix.relative(op.domain, op.outputFrom);
   const schemaImport = `${typeFrom.startsWith(`.`) ? `../${typeFrom}` : `../${typeFrom}`}.js`;
   const route = op.path.replace(/^\/3/, ``);
-  const mswRoute = route.replace(
+  const mswRoute = route.replaceAll(
     /\{([a-z_]+)\}/g,
     (_, name: string) => `:${camel(name)}`
   );
-  const expectedPath = `/3${route.replace(/\{([a-z_]+)\}/g, (_, name: string) => `\${config.${camel(name)}}`)}`;
+  const expectedPath = `/3${route.replaceAll(/\{([a-z_]+)\}/g, (_, name: string) => `\${config.${camel(name)}}`)}`;
   const queryParts = [
     ...(hasParams ? [`...config.params`] : []),
     ...required.map((r) => `${r}: config.${r}`)
@@ -275,8 +276,9 @@ for (const op of selected) {
   if (write(join(src, op.domain, `${op.name}.ts`), opFile(op))) created++;
   if (
     write(join(src, op.domain, `__tests__`, `${op.name}.spec.ts`), specFile(op))
-  )
+  ) {
     created++;
+  }
 }
 
 // Index files list what exists, so they are always regenerated.

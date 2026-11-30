@@ -27,7 +27,7 @@ if (!operation || !op) {
 }
 
 const camel = (key: string): string =>
-  key.replace(/_([a-zA-Z])/g, (_, c: string) => c.toUpperCase());
+  key.replaceAll(/_([a-zA-Z])/g, (_, c: string) => c.toUpperCase());
 /** TMDB keys are lower snake_case, so an all-capitals two-letter segment is a country code: a record key, not a field. */
 const recordKey = /^[A-Z]{2}(-[A-Z0-9]{1,3})?$/;
 const normalise = (path: string): string =>
@@ -118,10 +118,11 @@ const render = (path: string, depth: number): string => {
     schema = `v.number()`;
   } else if (solid.every((k) => k === `string` || k === `empty-string`)) {
     schema = `v.string()`;
-    if (solid.includes(`empty-string`))
+    if (solid.includes(`empty-string`)) {
       note = solid.includes(`string`)
         ? ` /* "" seen */`
         : ` /* only ever "" */`;
+    }
   } else if (solid.every((k) => k === `boolean`)) {
     schema = `v.boolean()`;
   } else {

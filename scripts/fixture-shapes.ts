@@ -4,8 +4,8 @@
  * Run: `yarn fixtures:shapes` (`yarn fixtures:record` runs it too).
  */
 import { writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import manifestJson from "../packages/tmdbkit/fixtures/manifest.json" with { type: "json" };
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
@@ -28,13 +28,7 @@ interface Accumulated {
   parents: number;
 }
 
-const root = join(
-  dirname(fileURLToPath(import.meta.url)),
-  `..`,
-  `packages`,
-  `tmdbkit`,
-  `fixtures`
-);
+const root = join(import.meta.dirname, `..`, `packages`, `tmdbkit`, `fixtures`);
 const manifest = manifestJson as {
   entries: Array<{ operation: string; file: string; status: number }>;
 };
@@ -42,10 +36,12 @@ const manifest = manifestJson as {
 const kindOf = (value: Json): Kind => {
   if (value === null) return `null`;
   if (Array.isArray(value)) return value.length === 0 ? `empty-array` : `array`;
-  if (typeof value === `number`)
+  if (typeof value === `number`) {
     return Number.isInteger(value) ? `integer` : `number`;
-  if (typeof value === `string`)
+  }
+  if (typeof value === `string`) {
     return value === `` ? `empty-string` : `string`;
+  }
   return typeof value === `boolean` ? `boolean` : `object`;
 };
 
@@ -81,8 +77,9 @@ for (const { operation, file, status } of manifest.entries) {
       for (const item of value) visit(item, `${path}[]`);
     } else if (value !== null && typeof value === `object`) {
       objectsAt[path] = (objectsAt[path] ?? 0) + 1;
-      for (const [key, child] of Object.entries(value))
+      for (const [key, child] of Object.entries(value)) {
         visit(child, path ? `${path}.${key}` : key);
+      }
     }
   };
   const sample = (await import(pathToFileURL(join(root, file)).href, {

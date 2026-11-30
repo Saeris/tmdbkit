@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import {
   describe,
   it,
@@ -29,13 +28,7 @@ const fixture = (file: string): JsonBodyType =>
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   JSON.parse(
     readFileSync(
-      join(
-        dirname(fileURLToPath(import.meta.url)),
-        `..`,
-        `..`,
-        `fixtures`,
-        file
-      ),
+      join(import.meta.dirname, `..`, `..`, `fixtures`, file),
       `utf8`
     )
   ) as JsonBodyType;
@@ -95,7 +88,7 @@ describe(`the examples in the README`, () => {
   });
 
   it(`reports TMDB errors as TmdbApiError with TMDB's own status code`, async () => {
-    const error = await getMovie({ movieId: 999999999 }).catch(
+    const error = await getMovie({ movieId: 999_999_999 }).catch(
       (e: unknown) => e
     );
     expect(error).toBeInstanceOf(TmdbApiError);
