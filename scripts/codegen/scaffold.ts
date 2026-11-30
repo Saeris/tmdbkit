@@ -7,7 +7,6 @@
  */
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
-import { fileURLToPath } from "node:url";
 import specJson from "../../docs/openapi/tmdb-api-v3.json" with { type: "json" };
 import { operations, type Operation } from "./operations.ts";
 
@@ -19,14 +18,14 @@ interface Param {
   schema: { type?: string; format?: string; enum?: Array<string | number> };
 }
 
-const repo = join(dirname(fileURLToPath(import.meta.url)), `..`, `..`);
+const repo = join(import.meta.dirname, `..`, `..`);
 const src = join(repo, `packages`, `tmdbkit`, `src`);
 const spec = specJson as unknown as {
   paths: Record<string, { get: { parameters?: Param[] } }>;
 };
 
 const camel = (name: string): string =>
-  name.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
+  name.replaceAll(/_(?<char>[a-z0-9])/g, (_, c: string) => c.toUpperCase());
 const pascal = (name: string): string =>
   name.charAt(0).toUpperCase() + name.slice(1);
 const ignored = new Set([
@@ -38,7 +37,7 @@ const isList = (p: Param): boolean =>
   (p.description ?? ``).includes("comma (`AND`) or pipe (`OR`)");
 
 const doc = (p: Param, indent: string): string => {
-  const text = (p.description ?? ``).replace(/\s+/g, ` `).trim();
+  const text = (p.description ?? ``).replaceAll(/\s+/g, ` `).trim();
   return text
     ? `${indent}/** ${text.charAt(0).toUpperCase()}${text.slice(1)} */\n`
     : ``;
@@ -46,8 +45,9 @@ const doc = (p: Param, indent: string): string => {
 
 const scalar = (p: Param, imports: Set<string>): string => {
   const { type, format, enum: values } = p.schema;
-  if (values)
+  if (values) {
     return `v.picklist([${values.map((x) => JSON.stringify(x)).join(`, `)}])`;
+  }
   if (type === `integer`) {
     imports.add(`integer`);
     return `integer`;
@@ -74,7 +74,7 @@ const pathValue = (
 ): { schema: string; isString: boolean } => {
   if (p.schema.enum) return { schema: scalar(p, imports), isString: true };
   if (p.schema.type === `integer`) {
-    const ord = /^(season|episode)_number$/.test(p.name);
+    const ord = /^(?:season|episode)_number$/.test(p.name);
     imports.add(ord ? `ordinal` : `tmdbId`);
     return { schema: ord ? `ordinal` : `tmdbId`, isString: false };
   }
@@ -107,8 +107,9 @@ const opFile = (op: Operation): string => {
       ? `\${encodeURIComponent(${camel(p.name)})}`
       : `\${${camel(p.name)}}`;
   }
-  for (const p of required)
+  for (const p of required) {
     lines.push(`${doc(p, `  `)}  ${camel(p.name)}: ${queryValue(p, imports)},`);
+  }
 
   const optionalLines: string[] = [];
   for (const p of plain) {
@@ -152,12 +153,15 @@ const opFile = (op: Operation): string => {
 
   const route = op.path
     .replace(/^\/3/, ``)
-    .replace(/\{([a-z_]+)\}/g, (_, name: string) => pathSegments[name]);
+    .replaceAll(
+      /\{(?<name>[a-z_]+)\}/g,
+      (_, name: string) => pathSegments[name]
+    );
   const typeName = pascal(op.output);
   const typeFrom = posix.relative(op.domain, op.outputFrom);
   const typeImport = `${typeFrom.startsWith(`.`) ? typeFrom : `./${typeFrom}`}.js`;
   const header = `/**\n * ### [${op.title}](https://developer.themoviedb.org/reference/${op.docs})\n *\n * **GET** \`${op.path.replace(/^\/3/, ``)}\`\n */`;
-  const validations = [...imports].sort();
+  const validations = [...imports].toSorted();
   const validationImports = [
     ...(validations.some((x) => x !== `isoDate`)
       ? [
@@ -215,11 +219,11 @@ const specFile = (op: Operation): string => {
   const typeFrom = posix.relative(op.domain, op.outputFrom);
   const schemaImport = `${typeFrom.startsWith(`.`) ? `../${typeFrom}` : `../${typeFrom}`}.js`;
   const route = op.path.replace(/^\/3/, ``);
-  const mswRoute = route.replace(
-    /\{([a-z_]+)\}/g,
+  const mswRoute = route.replaceAll(
+    /\{(?<name>[a-z_]+)\}/g,
     (_, name: string) => `:${camel(name)}`
   );
-  const expectedPath = `/3${route.replace(/\{([a-z_]+)\}/g, (_, name: string) => `\${config.${camel(name)}}`)}`;
+  const expectedPath = `/3${route.replaceAll(/\{(?<name>[a-z_]+)\}/g, (_, name: string) => `\${config.${camel(name)}}`)}`;
   const queryParts = [
     ...(hasParams ? [`...config.params`] : []),
     ...required.map((r) => `${r}: config.${r}`)
@@ -275,8 +279,9 @@ for (const op of selected) {
   if (write(join(src, op.domain, `${op.name}.ts`), opFile(op))) created++;
   if (
     write(join(src, op.domain, `__tests__`, `${op.name}.spec.ts`), specFile(op))
-  )
+  ) {
     created++;
+  }
 }
 
 // Index files list what exists, so they are always regenerated.
@@ -285,7 +290,7 @@ const listModules = (dir: string): string[] =>
     ? readdirSync(dir)
         .filter((f) => f.endsWith(`.ts`) && f !== `index.ts`)
         .map((f) => f.replace(/\.ts$/, ``))
-        .sort()
+        .toSorted()
     : [];
 const domainDirs = [...new Set(operations.map((op) => op.domain))].filter((d) =>
   existsSync(join(src, d))
@@ -311,7 +316,7 @@ writeFileSync(
 );
 writeFileSync(
   join(src, `index.ts`),
-  `/**\n * @saeris/tmdbkit — a type-safe client for the TMDB v3 API.\n */\n\n${[...domainDirs.sort(), `requests`, `types`, `validations`].map((d) => `export * from "./${d}/index.js";`).join(`\n`)}\n`
+  `/**\n * @saeris/tmdbkit — a type-safe client for the TMDB v3 API.\n */\n\n${[...domainDirs.toSorted(), `requests`, `types`, `validations`].map((d) => `export * from "./${d}/index.js";`).join(`\n`)}\n`
 );
 console.log(
   `Created ${created} files for ${selected.length} operations; regenerated ${domainDirs.length} domain indexes.`

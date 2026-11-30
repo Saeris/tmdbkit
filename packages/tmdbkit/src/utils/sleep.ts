@@ -20,11 +20,13 @@ export const sleep = async (ms: number, signal?: AbortSignal): Promise<void> =>
       reject(abortError(signal));
       return;
     }
+    // The timer and the abort listener each cancel the other, so one of them has to be declared before it is assigned. The listener is only added once the timer is set.
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const onAbort = (): void => {
       clearTimeout(timer);
       if (signal) reject(abortError(signal));
     };
-    const timer = setTimeout(
+    timer = setTimeout(
       () => {
         signal?.removeEventListener(`abort`, onAbort);
         resolve();

@@ -4,8 +4,8 @@
  * Run: `yarn fixtures:shapes` (`yarn fixtures:record` runs it too).
  */
 import { writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import manifestJson from "../packages/tmdbkit/fixtures/manifest.json" with { type: "json" };
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
@@ -28,13 +28,7 @@ interface Accumulated {
   parents: number;
 }
 
-const root = join(
-  dirname(fileURLToPath(import.meta.url)),
-  `..`,
-  `packages`,
-  `tmdbkit`,
-  `fixtures`
-);
+const root = join(import.meta.dirname, `..`, `packages`, `tmdbkit`, `fixtures`);
 const manifest = manifestJson as {
   entries: Array<{ operation: string; file: string; status: number }>;
 };
@@ -42,10 +36,12 @@ const manifest = manifestJson as {
 const kindOf = (value: Json): Kind => {
   if (value === null) return `null`;
   if (Array.isArray(value)) return value.length === 0 ? `empty-array` : `array`;
-  if (typeof value === `number`)
+  if (typeof value === `number`) {
     return Number.isInteger(value) ? `integer` : `number`;
-  if (typeof value === `string`)
+  }
+  if (typeof value === `string`) {
     return value === `` ? `empty-string` : `string`;
+  }
   return typeof value === `boolean` ? `boolean` : `object`;
 };
 
@@ -63,9 +59,21 @@ const samples: Record<
   Array<{ seen: Record<string, number>; objectsAt: Record<string, number> }>
 > = {};
 
-for (const { operation, file, status } of manifest.entries) {
-  if (status !== 200) continue;
-  const acc = (accumulated[operation] ??= {});
+// The recorded files are independent, so they load in parallel; they are still visited in manifest order below, which keeps the key order of shapes.json stable.
+const recorded = await Promise.all(
+  manifest.entries
+    .filter(({ status }) => status === 200)
+    .map(async ({ operation, file }) => {
+      const sample = (await import(pathToFileURL(join(root, file)).href, {
+        with: { type: `json` }
+      })) as { default: Json };
+      return { operation, body: sample.default };
+    })
+);
+
+for (const { operation, body } of recorded) {
+  accumulated[operation] ??= {};
+  const acc = accumulated[operation];
   const seen: Record<string, number> = {};
   const objectsAt: Record<string, number> = {};
   (samples[operation] ??= []).push({ seen, objectsAt });
@@ -81,14 +89,12 @@ for (const { operation, file, status } of manifest.entries) {
       for (const item of value) visit(item, `${path}[]`);
     } else if (value !== null && typeof value === `object`) {
       objectsAt[path] = (objectsAt[path] ?? 0) + 1;
-      for (const [key, child] of Object.entries(value))
+      for (const [key, child] of Object.entries(value)) {
         visit(child, path ? `${path}.${key}` : key);
+      }
     }
   };
-  const sample = (await import(pathToFileURL(join(root, file)).href, {
-    with: { type: `json` }
-  })) as { default: Json };
-  visit(sample.default, ``);
+  visit(body, ``);
 }
 
 // Presence, once every key is known: in each sample, a key is missing from each object at its parent path that didn't hold it. An empty array has no objects, so it can't make its items' keys look optional.
@@ -120,8 +126,8 @@ for (const [operation, fields] of Object.entries(accumulated)) {
       Object.entries(fields).map(([path, { kinds, missing, parents }]) => [
         path,
         missing > 0
-          ? { kinds: [...kinds].sort(), missing: `${missing}/${parents}` }
-          : { kinds: [...kinds].sort() }
+          ? { kinds: [...kinds].toSorted(), missing: `${missing}/${parents}` }
+          : { kinds: [...kinds].toSorted() }
       ])
     )
   };

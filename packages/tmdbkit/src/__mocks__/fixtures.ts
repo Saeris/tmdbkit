@@ -1,16 +1,10 @@
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { toCamelKeys } from "../utils/toCamelKeys.js";
 import { toSnakeCase } from "../utils/toSnakeCase.js";
 import manifestJson from "../../fixtures/manifest.json" with { type: "json" };
 
-const root = join(
-  dirname(fileURLToPath(import.meta.url)),
-  `..`,
-  `..`,
-  `fixtures`
-);
+const root = join(import.meta.dirname, `..`, `..`, `fixtures`);
 
 interface ManifestEntry {
   operation: string;

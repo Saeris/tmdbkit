@@ -51,8 +51,7 @@ const convert = (value: unknown): unknown => {
   return value;
 };
 
-export const toCamelKeys = <T extends object>(o: T): CamelKeys<T> => {
+export const toCamelKeys = <T extends object>(o: T): CamelKeys<T> =>
   // Recursive key remapping can't be proven at the type level.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  return convert(o) as CamelKeys<T>;
-};
+  convert(o) as CamelKeys<T>;
