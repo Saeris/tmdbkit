@@ -36,7 +36,7 @@ export class TmdbApiError extends Error {
   ) {
     const where = request ? ` for ${request.method} ${request.path}` : ``;
     super(`TMDB API error ${status} (${statusCode})${where}: ${statusMessage}`);
-    this.name = `TmdbApiError`;
+    this.name = "TmdbApiError";
     this.status = status;
     this.statusCode = statusCode;
     this.statusMessage = statusMessage;

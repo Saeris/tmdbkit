@@ -183,6 +183,7 @@ export class TmdbSession {
    */
   fetch = async (resource: URL, init: SessionRequest): Promise<Response> => {
     for (let attempt = 0; ; attempt++) {
+      // oxlint-disable-next-line no-await-in-loop -- each retry waits for its own dispatch slot under the rate limit
       await this.#acquire(init.signal);
 
       const auth = this.resolveAuth();
@@ -194,6 +195,7 @@ export class TmdbSession {
 
       let response: Response;
       try {
+        // oxlint-disable-next-line no-await-in-loop -- a retry is only sent after the previous attempt failed
         response = await fetch(url, {
           method: init.method,
           body: init.body,
@@ -203,6 +205,7 @@ export class TmdbSession {
       } catch (error) {
         // An abort is the caller's decision, not a transient failure.
         if (init.signal?.aborted || attempt >= this.maxRetries) throw error;
+        // oxlint-disable-next-line no-await-in-loop -- backoff before the next attempt
         await sleep(this.retryDelay * 2 ** attempt, init.signal);
         continue;
       }
@@ -216,7 +219,9 @@ export class TmdbSession {
 
       const wait = retryAfterMs(response) ?? this.retryDelay * 2 ** attempt;
       // Release the connection held by the unread body before waiting.
+      // oxlint-disable-next-line no-await-in-loop -- the body is released before backing off, once per attempt
       await response.body?.cancel();
+      // oxlint-disable-next-line no-await-in-loop -- backoff before the next attempt
       await sleep(wait, init.signal);
     }
   };
@@ -259,6 +264,7 @@ export class TmdbSession {
         this.#dispatches.push(now);
         return;
       }
+      // oxlint-disable-next-line no-await-in-loop -- polls until the oldest dispatch leaves the rate-limit window
       await sleep(perMs - (now - this.#dispatches[0]), signal);
     }
   };
