@@ -20,14 +20,14 @@
   },
   "devDependencies": {
     "@faker-js/faker": "catalog:",
-    "@saeris/configs": "1.7.0",
+    "@saeris/configs": "1.8.1",
     "@types/node": "catalog:",
     "@varlock/bumpy": "catalog:",
     "typescript": "catalog:",
     "vite-plus": "catalog:"
   },
   "resolutions": {
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001"
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001"
   },
   "packageManager": "yarn@4.19.0",
   "engines": {
